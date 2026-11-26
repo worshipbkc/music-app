@@ -1,0 +1,25 @@
+{
+  "id": "./",
+  "name": "Selah — A little closer.",
+  "short_name": "Selah",
+  "description": "A little closer. One song at a time.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#111113",
+  "icons": [
+    {
+      "src": "selah song.jpg",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "selah song.jpg",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
