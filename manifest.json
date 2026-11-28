@@ -11,13 +11,13 @@
   "theme_color": "#19191c",
   "icons": [
     {
-      "src": "selah song.jpg",
+      "src": "selah-music.jpg",
       "sizes": "192x192",
       "type": "image/jpeg",
       "purpose": "any"
     },
     {
-      "src": "selah song.jpg",
+      "src": "selah-music.jpg",
       "sizes": "512x512",
       "type": "image/jpeg",
       "purpose": "any"
