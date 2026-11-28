@@ -7,8 +7,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#111113",
-  "theme_color": "#111113",
+  "background_color": "#19191c",
+  "theme_color": "#19191c",
   "icons": [
     {
       "src": "./selah-icon-192.svg",
