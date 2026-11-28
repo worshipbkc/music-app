@@ -34,22 +34,28 @@ const icons = {
  volume:'<path d="M3 9h4l5-5v16l-5-5H3ZM16 8c3 2 3 6 0 8m3-11c5 4 5 10 0 14"/>',
  queue:'<path d="M3 5h18M3 11h18M3 17h11m3-2 4 3-4 3"/>',
  image:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+ download:'<path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/>',
+ check:'<path d="m5 12 4 4L19 6"/>',
 };
 const icon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || icons.song}</svg>`;
 const $ = (id) => document.getElementById(id);
 const sampleAlbums = albums.slice();
 const sampleSongs = songs.slice();
-let view='home', selected=0, activeAlbum=null, shuffled=false, repeat=false, toastTimer, authUser=null, pictureViewerTrigger=null, pictureViewerIndex=-1, playbackRequest=0, playbackErrorHandler=null;
+let view='home', selected=0, activeAlbum=null, shuffled=false, repeat=false, toastTimer, authUser=null, pictureViewerTrigger=null, pictureViewerIndex=-1, pictureScale=1, pictureOffsetX=0, pictureOffsetY=0, playbackRequest=0, playbackErrorHandler=null;
 const unavailableTracks=new Set();
+const offlineDownloads=new Set();
+const offlineObjectUrls=new Map();
+const offlineSaving=new Set();
+let offlineDatabasePromise=null;
+let offlineDownloadsReady=Promise.resolve();
 const audio=$('audio');
 const splashStartedAt=Date.now();
 let splashHideScheduled=false;
 let appInitialized=false;
-let splashImageLoaded=false;
 function tryDismissSplash(force=false) {
- if(splashHideScheduled||(!force&&(!appInitialized||!splashImageLoaded)))return;
+ if(splashHideScheduled||(!force&&!appInitialized))return;
  splashHideScheduled=true;
- const delay=Math.max(0,1200-(Date.now()-splashStartedAt));
+ const delay=Math.max(0,850-(Date.now()-splashStartedAt));
  setTimeout(()=>{
   const splash=$('splash-screen');
   if(!splash)return;
@@ -57,35 +63,7 @@ function tryDismissSplash(force=false) {
   setTimeout(()=>splash.remove(),500);
  },delay);
 }
-setTimeout(()=>tryDismissSplash(true),5000);
-const splash=$('splash-screen');
-const splashImage=splash?.querySelector('img');
-splash?.querySelector('.splash-fallback')?.remove();
-if(splashImage) {
- splashImage.alt='Selah splash screen';
-}
-function markSplashImageLoaded() {
- splashImageLoaded=true;
- tryDismissSplash();
-}
-if(splashImage) {
- splashImage.addEventListener('load',markSplashImageLoaded,{once:true});
- splashImage.addEventListener('error',()=>{
-  console.error('Splash image could not be loaded.');
-  splashImageLoaded=true;
-  tryDismissSplash(true);
- },{once:true});
- if(splashImage.complete) {
-  if(splashImage.naturalWidth>0)markSplashImageLoaded();
-  else {
-   console.error('Splash image could not be loaded.');
-   splashImageLoaded=true;
-   tryDismissSplash(true);
-  }
- }
-}else{
- splashImageLoaded=true;
-}
+setTimeout(()=>tryDismissSplash(true),4500);
 function markAppInitialized() {
  appInitialized=true;
  tryDismissSplash();
@@ -94,6 +72,101 @@ const albumFor = song => albums.find(a=>a.id===song.album||a.title.toLowerCase()
 const time = seconds => `${Math.floor((seconds||0)/60)}:${String(Math.floor((seconds||0)%60)).padStart(2,'0')}`;
 const escapeHtml = value => String(value).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hasKhmer = value => /[\u1780-\u17FF\u19E0-\u19FF]/.test(String(value));
+const khmerTranslations = {
+ 'Home':'ទំព័រដើម','Song':'ចម្រៀង','Songs':'ចម្រៀង','Album':'អាល់ប៊ុម','Albums':'អាល់ប៊ុម','Setting':'ការកំណត់',
+ 'A LITTLE CLOSER.':'កាន់តែជិតព្រះ','Make room for what matters.':'សូមទុកពេលសម្រាប់អ្វីដែលសំខាន់។','One song at a time.':'ម្តងមួយបទ។',
+ 'Pause. Listen. Be renewed.':'ផ្អាក។ ស្តាប់។ ទទួលកម្លាំងឡើងវិញ។','Made for moments with Him.':'បង្កើតឡើងសម្រាប់ពេលវេលាជាមួយទ្រង់។',
+ 'Now playing':'កំពុងចាក់','Open now playing':'បើកបទកំពុងចាក់','Favorite song':'ចូលចិត្តបទនេះ','Shuffle':'ចាក់ចៃដន្យ',
+ 'Main navigation':'ម៉ឺនុយចម្បង','Mobile navigation':'ម៉ឺនុយទូរស័ព្ទ','Loading Selah':'កំពុងបើក Selah',
+ 'Quiet mountain lake surrounded by forest':'បឹងស្ងប់ស្ងាត់ហ៊ុំព័ទ្ធដោយព្រៃឈើ',
+ 'Previous track':'បទមុន','Next track':'បទបន្ទាប់','Play':'ចាក់','Pause':'ផ្អាក','Repeat':'ចាក់ម្ដងទៀត','Seek playback':'រំកិលបទចម្រៀង',
+ 'Volume':'កម្រិតសំឡេង','View song queue':'មើលបញ្ជីចាក់','Minimize player':'បង្រួមកម្មវិធីចាក់','Browse song pictures':'មើលរូបភាពបទចម្រៀង',
+ 'NOW PLAYING':'កំពុងចាក់','Artwork preview':'មើលរូបភាព','Close picture':'បិទរូបភាព','Previous picture':'រូបភាពមុន','Next picture':'រូបភាពបន្ទាប់',
+ 'MUSIC FOR EVERY MOMENT':'តន្ត្រីសម្រាប់គ្រប់ពេលវេលា','A little closer':'កាន់តែជិតព្រះ','A soundtrack for your faith. A space for your soul.':'បទភ្លេងសម្រាប់ជំនឿ និងទីសម្រាកសម្រាប់ព្រលឹង។',
+ 'Search songs':'ស្វែងរកបទចម្រៀង','THE SELAH SELECTION':'បទជ្រើសរើសរបស់ Selah','Listen now':'ស្តាប់ឥឡូវនេះ','A moment of peace':'ពេលវេលានៃសន្តិភាព',
+ 'PAUSE. BREATHE. BE PRESENT.':'ផ្អាក។ ដកដង្ហើម។ រស់នៅក្នុងពេលនេះ។','On repeat':'បទដែលកំពុងពេញនិយម',
+ 'Songs that meet you where you are.':'បទចម្រៀងសម្រាប់គ្រប់អារម្មណ៍របស់អ្នក។','A moment for you':'ពេលវេលាសម្រាប់អ្នក','See all':'មើលទាំងអស់',
+ 'However you’re feeling, there’s a song.':'មិនថាអ្នកមានអារម្មណ៍បែបណា ក៏មានបទចម្រៀងសម្រាប់អ្នក។','Explore':'ស្វែងយល់','Recently added':'ទើបបន្ថែមថ្មីៗ','View all':'មើលទាំងអស់',
+ 'START WITH GRATITUDE':'ចាប់ផ្តើមដោយការអរព្រះគុណ','Morning with Him':'ពេលព្រឹកជាមួយទ្រង់','A fresh day. A faithful God.':'ថ្ងៃថ្មី និងព្រះដ៏ស្មោះត្រង់។',
+ 'REST IN HIS PRESENCE':'សម្រាកក្នុងវត្តមានទ្រង់','In the quiet':'ក្នុងភាពស្ងប់ស្ងាត់','Less noise. More of Him.':'សំឡេងរំខានតិច ចំណាយពេលជាមួយទ្រង់ច្រើន។',
+ 'YOUR WORSHIP COLLECTION':'បណ្ណាល័យចម្រៀងថ្វាយបង្គំរបស់អ្នក','Familiar words. Fresh encounters.':'ពាក្យដែលស្គាល់ ប៉ុន្តែជួបព្រះជាថ្មី។','Play all':'ចាក់បទទាំងអស់',
+ 'Search songs, artists, or albums':'ស្វែងរកបទចម្រៀង អ្នកចម្រៀង ឬអាល់ប៊ុម','Curated for your quiet time':'ជ្រើសរើសសម្រាប់ពេលស្ងប់ស្ងាត់របស់អ្នក',
+ 'ROOM FOR ENCOUNTER':'ទីកន្លែងសម្រាប់ជួបព្រះ','Listen deeper. Stay a little longer.':'ស្តាប់ឲ្យជ្រាលជ្រៅ និងស្នាក់នៅយូរបន្តិច។','All albums':'អាល់ប៊ុមទាំងអស់',
+ 'No songs in this album yet.':'មិនទាន់មានបទចម្រៀងក្នុងអាល់ប៊ុមនេះទេ។','Play album':'ចាក់អាល់ប៊ុម','← All albums':'← អាល់ប៊ុមទាំងអស់','MAKE YOURSELF AT HOME':'សូមមានអារម្មណ៍ដូចនៅផ្ទះ',
+ 'Your space. Your listening experience.':'កន្លែងរបស់អ្នក និងបទពិសោធន៍ស្តាប់របស់អ្នក។','App preferences':'ចំណូលចិត្តកម្មវិធី',
+ 'Appearance':'រូបរាង','A little light, or a little less.':'ជ្រើសរើសរូបរាងភ្លឺ ឬងងឹត។','Language':'ភាសា','Choose the language for the app.':'ជ្រើសរើសភាសាសម្រាប់កម្មវិធី។','Offline listening':'ស្តាប់ក្រៅអ៊ីនធឺណិត','Tap the download icon on a song to save it on this device.':'ចុចរូបទាញយកនៅជាប់បទចម្រៀង ដើម្បីរក្សាទុកក្នុងឧបករណ៍នេះ។','About Selah':'អំពី Selah',
+ 'Dark':'ងងឹត','Light':'ភ្លឺ','English':'អង់គ្លេស','Khmer':'ខ្មែរ','Library manager':'គ្រប់គ្រងបណ្ណាល័យ','Selah — A little closer.':'Selah — កាន់តែជិតព្រះ។',
+ 'Manage albums, artwork, and Cloudinary audio links. Sign in with an approved admin account to edit your library.':'គ្រប់គ្រងអាល់ប៊ុម រូបភាព និងតំណសំឡេង Cloudinary។ សូមចូលដោយគណនីអ្នកគ្រប់គ្រងដែលបានអនុម័ត។',
+ 'Firebase could not be initialized. Check your connection and project settings, then reload.':'មិនអាចភ្ជាប់ Firebase បានទេ។ សូមពិនិត្យអ៊ីនធឺណិត និងការកំណត់គម្រោង រួចផ្ទុកទំព័រឡើងវិញ។',
+ 'Continue with Google':'បន្តដោយប្រើ Google','Sign in with your approved Google account to manage the library. Public catalog visitors do not need to sign in.':'ចូលដោយគណនី Google ដែលបានអនុម័ត ដើម្បីគ្រប់គ្រងបណ្ណាល័យ។ អ្នកស្តាប់មិនចាំបាច់ចូលទេ។',
+ 'Sign out':'ចាកចេញ','Choose an album to edit':'ជ្រើសរើសអាល់ប៊ុមដើម្បីកែ','Add an album':'បន្ថែមអាល់ប៊ុម','Choose a song to edit':'ជ្រើសរើសបទចម្រៀងដើម្បីកែ',
+ 'Add a song':'បន្ថែមបទចម្រៀង','Title':'ចំណងជើង','Artist':'អ្នកចម្រៀង','Year':'ឆ្នាំ','Cover color':'ពណ៌គម្រប','Cover image URL':'តំណរូបភាពគម្រប',
+ 'Upload cover image':'បង្ហោះរូបភាពគម្រប','Duration (seconds)':'រយៈពេល (វិនាទី)','Cloudinary audio URL':'តំណសំឡេង Cloudinary',
+ 'Cloudinary public ID (optional)':'Public ID របស់ Cloudinary (មិនចាំបាច់)','Test audio link':'សាកល្បងតំណសំឡេង','Save album':'រក្សាទុកអាល់ប៊ុម',
+ 'Delete album':'លុបអាល់ប៊ុម','Save song':'រក្សាទុកបទចម្រៀង','Delete song':'លុបបទចម្រៀង','Search':'ស្វែងរក',
+ 'READY TO PLAY':'រួចរាល់សម្រាប់ចាក់','PICTURE ONLY':'មានតែរូបភាព','LINK UNAVAILABLE':'តំណមិនអាចប្រើបាន','NO MEDIA':'មិនមានមេឌៀ',
+ 'No songs found. Try another title or artist.':'រកមិនឃើញបទចម្រៀងទេ។ សូមសាកល្បងចំណងជើង ឬអ្នកចម្រៀងផ្សេង។',
+ 'Download for offline':'រក្សាទុកស្តាប់ក្រៅអ៊ីនធឺណិត','Remove offline download':'លុបបទដែលបានរក្សាទុក','Saving for offline…':'កំពុងរក្សាទុកស្តាប់ក្រៅអ៊ីនធឺណិត…',
+ 'Saved for offline':'បានរក្សាទុកសម្រាប់ស្តាប់ក្រៅអ៊ីនធឺណិត','Removed offline download':'បានលុបបទដែលបានរក្សាទុក','Offline song unavailable':'បទនេះមិនទាន់បានរក្សាទុកសម្រាប់ស្តាប់ក្រៅអ៊ីនធឺណិតទេ',
+ 'Offline mode: showing the saved library.':'របៀបក្រៅអ៊ីនធឺណិត៖ កំពុងបង្ហាញបណ្ណាល័យដែលបានរក្សាទុក។',
+ 'Download audio for offline listening':'ទាញយកសំឡេងដើម្បីស្តាប់ក្រៅអ៊ីនធឺណិត',
+ 'There is not enough device storage for this song.':'ទំហំផ្ទុកក្នុងឧបករណ៍មិនគ្រប់គ្រាន់សម្រាប់បទនេះទេ។',
+ 'This browser does not support offline song storage.':'កម្មវិធីរុករកនេះមិនគាំទ្រការរក្សាទុកបទសម្រាប់ស្តាប់ក្រៅអ៊ីនធឺណិតទេ។',
+ 'This song does not have an audio link to save.':'បទនេះមិនមានតំណសំឡេងសម្រាប់រក្សាទុកទេ។',
+ 'Theme':'រូបរាង','Enter a Cloudinary video/upload or raw/upload audio URL.':'សូមបញ្ចូលតំណសំឡេង Cloudinary ប្រភេទ video/upload ឬ raw/upload។',
+ 'Enter a Cloudinary audio URL or public ID to test.':'សូមបញ្ចូលតំណសំឡេង Cloudinary ឬ Public ID ដើម្បីសាកល្បង។',
+ 'Testing audio link…':'កំពុងសាកល្បងតំណសំឡេង…','Audio link loaded successfully.':'តំណសំឡេងដំណើរការត្រឹមត្រូវ។','Could not load audio from this link.':'មិនអាចចាក់សំឡេងពីតំណនេះបានទេ។',
+ 'Opening Google sign-in…':'កំពុងបើកការចូលដោយ Google…','Signed in with Google.':'បានចូលដោយប្រើ Google។','No playable Cloudinary tracks are available.':'មិនមានបទ Cloudinary ដែលអាចចាក់បានទេ។',
+ 'Track unavailable. Skipping to the next song…':'មិនអាចចាក់បទនេះបានទេ។ កំពុងរំលងទៅបទបន្ទាប់…','There are no playable audio tracks in this collection.':'មិនមានបទសំឡេងដែលអាចចាក់បានក្នុងបណ្ណាល័យនេះទេ។',
+ 'Could not save this song for offline listening.':'មិនអាចរក្សាទុកបទនេះសម្រាប់ស្តាប់ក្រៅអ៊ីនធឺណិតបានទេ។','Uploading cover image…':'កំពុងបង្ហោះរូបភាពគម្រប…',
+ 'Saving album…':'កំពុងរក្សាទុកអាល់ប៊ុម…','Album saved to Firestore.':'បានរក្សាទុកអាល់ប៊ុមទៅ Firestore។',
+ 'Album saved, but the catalog could not refresh. Reload the page to retry.':'បានរក្សាទុកអាល់ប៊ុម ប៉ុន្តែមិនអាចធ្វើបច្ចុប្បន្នភាពបណ្ណាល័យបានទេ។ សូមផ្ទុកទំព័រឡើងវិញ។',
+ 'Saving song…':'កំពុងរក្សាទុកបទចម្រៀង…','Song saved to Firestore.':'បានរក្សាទុកបទចម្រៀងទៅ Firestore។',
+ 'Song saved, but the catalog could not refresh. Reload the page to retry.':'បានរក្សាទុកបទចម្រៀង ប៉ុន្តែមិនអាចធ្វើបច្ចុប្បន្នភាពបណ្ណាល័យបានទេ។ សូមផ្ទុកទំព័រឡើងវិញ។',
+ 'The operation failed. Check Firebase and Cloudinary settings.':'ប្រតិបត្តិការមិនបានសម្រេចទេ។ សូមពិនិត្យការកំណត់ Firebase និង Cloudinary។',
+ 'Deleting song…':'កំពុងលុបបទចម្រៀង…','Deleting album…':'កំពុងលុបអាល់ប៊ុម…','Song deleted.':'បានលុបបទចម្រៀង។','Album deleted.':'បានលុបអាល់ប៊ុម។',
+};
+let language=getPref('selah-language')==='km'?'km':'en';
+const originalTextNodes=new WeakMap();
+const originalAttributes=new WeakMap();
+function translateText(value) {
+ const text=String(value);
+ if(language!=='km')return text;
+ const content=text.trim();
+ const leading=text.slice(0,text.indexOf(content));
+ const trailing=text.slice(text.indexOf(content)+content.length);
+ if(khmerTranslations[content])return `${leading}${khmerTranslations[content]}${trailing}`;
+ let match=content.match(/^(\d+) songs · Curated for your quiet time$/);
+ if(match)return `${leading}${match[1]} បទចម្រៀង · ជ្រើសរើសសម្រាប់ពេលស្ងប់ស្ងាត់របស់អ្នក${trailing}`;
+ match=content.match(/^(\d+) songs · A moment of peace$/);
+ if(match)return `${leading}${match[1]} បទចម្រៀង · ពេលវេលានៃសន្តិភាព${trailing}`;
+ match=content.match(/^(\d+) songs$/);
+ if(match)return `${leading}${match[1]} បទចម្រៀង${trailing}`;
+ return text;
+}
+function applyTranslations(root=document.body) {
+ const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+ const catalogTextSelector='.song-copy strong,.song-copy>span:not(.track-status),.song-album,.album-card>strong,.album-card>span,.cover-type,#playing-title,#playing-artist,#expanded-title,#expanded-artist,#picture-viewer-title,.album-detail h1,.album-detail p:not(.eyebrow),#album-edit-id option:not([value=""]),#song-edit-id option:not([value=""]),#song-album option';
+ let node;
+ while((node=walker.nextNode())){
+  if(node.parentElement?.closest(catalogTextSelector))continue;
+  if(!originalTextNodes.has(node))originalTextNodes.set(node,node.nodeValue);
+  node.nodeValue=translateText(originalTextNodes.get(node));
+ }
+ const elements=[root,...root.querySelectorAll('*')];
+ for(const element of elements){
+  if(!element.getAttribute)continue;
+  for(const name of ['aria-label','placeholder','title']){
+   if(!element.hasAttribute(name))continue;
+   let originals=originalAttributes.get(element);
+   if(!originals){originals=new Map();originalAttributes.set(element,originals);}
+   if(!originals.has(name))originals.set(name,element.getAttribute(name));
+   element.setAttribute(name,translateText(originals.get(name)));
+  }
+ }
+ document.documentElement.lang=language;
+ document.title=translateText('Selah — A little closer.');
+}
 const formatText = value => String(value).split(/([\u1780-\u17FF\u19E0-\u19FF]+)/g).map(part=>hasKhmer(part)?`<span class="khmer-text" lang="km">${escapeHtml(part)}</span>`:escapeHtml(part)).join('');
 const setFormattedText = (id,value) => {
  const element=$(id),text=String(value);
@@ -137,8 +210,9 @@ function songRow(s,i) {
  const hasPicture=Boolean(s.imageUrl||a.image);
  const status=trackStatus(s);
  const action=hasAudio?`data-song="${i}"`:hasPicture?`data-picture-song="${i}"`:'disabled';
- const actionLabel=hasAudio?`Play ${s.title}, ${status.label}`:hasPicture?`View artwork for ${s.title}, ${status.label}`:`${s.title}, ${status.label}`;
- return `<button class="song-row ${i===selected?'current':''} ${hasAudio?'':'image-only'}" ${action} aria-label="${escapeHtml(actionLabel)}"><span class="track-number">${String(i+1).padStart(2,'0')}</span>${art(a,'',s.imageUrl)}<span class="song-copy"><strong>${formatText(s.title)}</strong><span>${formatText(s.artist)}</span><span class="track-status" data-state="${status.state}">${status.label}</span></span><span class="song-album">${formatText(a.title)}</span><span class="track-time">${hasAudio?time(s.duration):'—'}</span><span class="row-play">${hasAudio?icon('play'):''}</span></button>`;
+ const actionLabel=hasAudio?`${translateText('Play')} ${s.title}, ${translateText(status.label)}`:hasPicture?`View artwork for ${s.title}, ${translateText(status.label)}`:`${s.title}, ${translateText(status.label)}`;
+ const offlineButton=hasAudio?`<button class="offline-save-button" type="button" data-offline-song="${i}" aria-label="${translateText('Download for offline')}" title="${translateText('Download for offline')}">${icon('download')}</button>`:'';
+ return `<div class="song-row-shell"><button class="song-row ${i===selected?'current':''} ${hasAudio?'':'image-only'}" ${action} aria-label="${escapeHtml(actionLabel)}"><span class="track-number">${String(i+1).padStart(2,'0')}</span>${art(a,'',s.imageUrl)}<span class="song-copy"><strong>${formatText(s.title)}</strong><span>${formatText(s.artist)}</span><span class="track-status" data-state="${status.state}">${translateText(status.label)}</span></span><span class="song-album">${formatText(a.title)}</span><span class="track-time">${hasAudio?time(s.duration):'—'}</span><span class="row-play">${hasAudio?icon('play'):''}</span></button>${offlineButton}</div>`;
 }
 function playableSongIndices() {
  return songs.map((song,index)=>sourceFor(song)?index:-1).filter(index=>index>=0);
@@ -193,15 +267,112 @@ function render() {
  const albumSongs=a?songs.map((s,i)=>s.album===a.id?songRow(s,i):'').join(''):'';
  html=a?`<button class="text-action back" id="back-albums">← All albums</button><div class="album-detail">${art(a)}<div><p class="eyebrow">${escapeHtml(a.type)} · ${a.year}</p><h1>${escapeHtml(a.title)}</h1><p>${escapeHtml(a.artist)}</p><button class="primary-button" data-song="${firstTrack}" ${firstTrack<0?'disabled':''}>${icon('play')} Play album</button></div></div><div>${albumSongs||'<div class="empty-state">No songs in this album yet.</div>'}</div>`:`<div class="page-heading"><div><p class="eyebrow">ROOM FOR ENCOUNTER</p><h1>Albums<span>.</span></h1><p>Listen deeper. Stay a little longer.</p></div></div><div class="album-grid">${albums.map(coverCard).join('')}</div>`;
  } else {
- html=`<div class="page-heading"><div><p class="eyebrow">MAKE YOURSELF AT HOME</p><h1>Setting<span>.</span></h1><p>Your space. Your listening experience.</p></div></div><div class="settings-panel"><h2>App preferences</h2><div class="setting-row"><div><strong>Appearance</strong><p>A little light, or a little less.</p></div><select id="theme" aria-label="Theme"><option value="dark">Dark</option><option value="light">Light</option></select></div><div class="setting-row"><div><strong>About Selah</strong><p>A little closer. One song at a time.</p></div><span class="version">v1.0</span></div></div>${adminPanel()}`;
+ html=`<div class="page-heading"><div><p class="eyebrow">MAKE YOURSELF AT HOME</p><h1>Setting<span>.</span></h1><p>Your space. Your listening experience.</p></div></div><div class="settings-panel"><h2>App preferences</h2><div class="setting-row"><div><strong>Appearance</strong><p>A little light, or a little less.</p></div><select id="theme" aria-label="Theme"><option value="dark">Dark</option><option value="light">Light</option></select></div><div class="setting-row"><div><strong>Language</strong><p>Choose the language for the app.</p></div><select id="language" aria-label="Language"><option value="en">English</option><option value="km">Khmer</option></select></div><div class="setting-row"><div><strong>Offline listening</strong><p>Tap the download icon on a song to save it on this device.</p></div></div><div class="setting-row"><div><strong>About Selah</strong><p>A little closer. One song at a time.</p></div><span class="version">v1.0</span></div></div>${adminPanel()}`;
  }
  $('main').innerHTML=html;
  const theme=$('theme'); if(theme) theme.value=document.documentElement.dataset.theme||'dark';
+ const languageSelect=$('language'); if(languageSelect)languageSelect.value=language;
  document.querySelectorAll('img').forEach(img=>img.onerror=()=>{img.style.display='none';});
+ applyTranslations();
+ updateOfflineButtons();
 }
 function getPref(key) { try{return localStorage.getItem(key);}catch{return null;} }
 function setPref(key,value) {try{localStorage.setItem(key,value);}catch{/* Storage may be blocked in private browsing. */}}
-function toast(message) {$('toast').textContent=message;$('toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),5000);}
+function toast(message) {$('toast').textContent=translateText(message);$('toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),5000);}
+function openOfflineDatabase() {
+ if(offlineDatabasePromise)return offlineDatabasePromise;
+ offlineDatabasePromise=new Promise((resolve,reject)=>{
+  if(!('indexedDB' in window)){reject(new Error('This browser does not support offline song storage.'));return;}
+  const request=indexedDB.open('selah-offline-library',1);
+  request.onupgradeneeded=()=>request.result.createObjectStore('tracks',{keyPath:'id'});
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error||new Error('Could not open offline song storage.'));
+  request.onblocked=()=>reject(new Error('Offline song storage is busy in another tab. Close other Selah tabs and try again.'));
+ });
+ return offlineDatabasePromise;
+}
+async function offlineStoreRequest(mode,operation) {
+ const database=await openOfflineDatabase();
+ return new Promise((resolve,reject)=>{
+  const transaction=database.transaction('tracks',mode);
+  const request=operation(transaction.objectStore('tracks'));
+  let result;
+  request.onsuccess=()=>{result=request.result;};
+  request.onerror=()=>reject(request.error||new Error('Offline song storage request failed.'));
+  transaction.oncomplete=()=>resolve(result);
+  transaction.onabort=()=>reject(transaction.error||new Error('Offline song storage transaction failed.'));
+ });
+}
+function getOfflineTrack(id) {
+ return offlineStoreRequest('readonly',store=>store.get(id));
+}
+function saveOfflineTrack(record) {
+ return offlineStoreRequest('readwrite',store=>store.put(record));
+}
+function removeOfflineTrack(id) {
+ return offlineStoreRequest('readwrite',store=>store.delete(id));
+}
+async function loadOfflineDownloads() {
+ const ids=await offlineStoreRequest('readonly',store=>store.getAllKeys());
+ ids.forEach(id=>offlineDownloads.add(String(id)));
+ updateOfflineButtons();
+}
+function updateOfflineButtons() {
+ document.querySelectorAll('[data-offline-song]').forEach(button=>{
+  const song=songs[Number(button.dataset.offlineSong)];
+  if(!song)return;
+  const saved=offlineDownloads.has(song.id);
+  const saving=offlineSaving.has(song.id);
+  button.disabled=saving;
+  button.classList.toggle('is-saved',saved);
+  button.innerHTML=icon(saved?'check':'download');
+  const label=translateText(saving?'Saving for offline…':saved?'Remove offline download':'Download for offline');
+  button.setAttribute('aria-label',label);
+  button.title=label;
+ });
+}
+async function toggleOfflineDownload(index) {
+ const song=songs[index];
+ if(!song)return;
+ if(offlineDownloads.has(song.id)){
+  await removeOfflineTrack(song.id);
+  offlineDownloads.delete(song.id);
+  const objectUrl=offlineObjectUrls.get(song.id);
+  if(objectUrl){
+   offlineObjectUrls.delete(song.id);
+   if(audio.getAttribute('src')!==objectUrl)URL.revokeObjectURL(objectUrl);
+  }
+  updateOfflineButtons();
+  toast('Removed offline download');
+  return;
+ }
+ const source=sourceFor(song);
+ if(!source)throw new Error('This song does not have an audio link to save.');
+ offlineSaving.add(song.id);
+ updateOfflineButtons();
+ try {
+  const response=await fetch(source);
+  if(!response.ok||response.type==='opaque')throw new Error(`The audio file could not be downloaded (${response.status||'no access'}).`);
+  const blob=await response.blob();
+  if(!blob.size)throw new Error('The downloaded audio file is empty.');
+  if(navigator.storage?.estimate){
+   const estimate=await navigator.storage.estimate();
+   if(Number.isFinite(estimate.quota)&&Number.isFinite(estimate.usage)&&estimate.quota-estimate.usage<blob.size){
+    throw new Error('There is not enough device storage for this song.');
+   }
+  }
+  if(navigator.storage?.persist){
+   const persistent=await navigator.storage.persist();
+   if(!persistent)console.warn('The browser may clear saved songs when device storage is low.');
+  }
+  await saveOfflineTrack({id:song.id,title:song.title,artist:song.artist,blob,savedAt:Date.now()});
+  offlineDownloads.add(song.id);
+  toast('Saved for offline');
+ } finally {
+  offlineSaving.delete(song.id);
+  updateOfflineButtons();
+ }
+}
 function webUrl(value) {
  try {const url=new URL(value);return ['http:','https:'].includes(url.protocol)?url.href:'';} catch{return '';}
 }
@@ -234,11 +405,19 @@ function albumIdForValue(value) {
 function normalizeSong(song) {
  return {id:String(song.id),title:String(song.title||'Untitled song'),artist:String(song.artist||'Unknown artist'),album:albumIdForValue(song.album),duration:Math.max(1,Number(song.duration)||1),publicId:String(song.publicId||''),audioUrl:audioUrlFromSong(song),imageUrl:imageUrl(song.imageUrl||'')};
 }
-async function loadRemoteCatalog() {
- const [remoteAlbums,remoteSongs]=await Promise.all([
-  window.SELAH_DATA.loadCollection('albums'),
-  window.SELAH_DATA.loadCollection('songs'),
- ]);
+function readCachedCatalog() {
+ const serialized=getPref('selah-cached-catalog');
+ if(!serialized)return null;
+ try {
+  const cached=JSON.parse(serialized);
+  if(!Array.isArray(cached.albums)||!Array.isArray(cached.songs))throw new Error('Saved library has an invalid format.');
+  return cached;
+ } catch(error) {
+  console.error('Saved offline library could not be read:',error);
+  return null;
+ }
+}
+function applyCatalog(remoteAlbums,remoteSongs) {
  const selectedId=songs[selected]?.id;
  const loadedAlbums=remoteAlbums.map(normalizeAlbum);
  if(remoteSongs.length){
@@ -261,9 +440,50 @@ async function loadRemoteCatalog() {
  render();
  updatePlayer();
 }
+function loadCachedCatalog() {
+ const cached=readCachedCatalog();
+ if(!cached)return false;
+ applyCatalog(cached.albums,cached.songs);
+ toast('Offline mode: showing the saved library.');
+ return true;
+}
+async function loadRemoteCatalog() {
+ let remoteAlbums,remoteSongs,fromCache=false;
+ try {
+  [remoteAlbums,remoteSongs]=await Promise.all([
+   window.SELAH_DATA.loadCollection('albums'),
+   window.SELAH_DATA.loadCollection('songs'),
+  ]);
+   if(!navigator.onLine&&!remoteAlbums.length&&!remoteSongs.length){
+    const cached=readCachedCatalog();
+    if(cached){
+     remoteAlbums=cached.albums;
+     remoteSongs=cached.songs;
+     fromCache=true;
+     toast('Offline mode: showing the saved library.');
+    }
+   }
+ } catch(error) {
+  const cached=readCachedCatalog();
+  if(!cached)throw error;
+  remoteAlbums=cached.albums;
+  remoteSongs=cached.songs;
+  fromCache=true;
+  console.warn('Using the saved library because Firestore could not be reached:',error);
+  toast('Offline mode: showing the saved library.');
+ }
+ applyCatalog(remoteAlbums,remoteSongs);
+ if(!fromCache){
+  try {
+   localStorage.setItem('selah-cached-catalog',JSON.stringify({albums,songs}));
+  } catch(error) {
+   console.warn('The library could not be saved for offline use:',error);
+  }
+ }
+}
 function adminStatus(message,isError=false) {
  const status=$('admin-status');
- if(status){status.textContent=message;status.classList.toggle('error',isError);}
+ if(status){status.textContent=translateText(message);status.classList.toggle('error',isError);}
 }
 async function signInWithGoogle() {
  const button=$('google-sign-in');
@@ -322,24 +542,24 @@ async function testSongAudioLink() {
  const source=enteredUrl?cloudinaryAudioUrl(enteredUrl):publicId?sourceFor({publicId}):'';
  status.dataset.state='';
  if(enteredUrl&&!source){
-  status.textContent='Enter a Cloudinary video/upload or raw/upload audio URL.';
+  status.textContent=translateText('Enter a Cloudinary video/upload or raw/upload audio URL.');
   status.dataset.state='unavailable';
   return;
  }
  if(!source){
-  status.textContent='Enter a Cloudinary audio URL or public ID to test.';
+  status.textContent=translateText('Enter a Cloudinary audio URL or public ID to test.');
   status.dataset.state='unavailable';
   return;
  }
  button.disabled=true;
- status.textContent='Testing audio link…';
+ status.textContent=translateText('Testing audio link…');
  try{
   await probeAudioSource(source);
-  status.textContent='Audio link loaded successfully.';
+  status.textContent=translateText('Audio link loaded successfully.');
   status.dataset.state='ready';
  }catch(error){
   console.warn('Cloudinary audio link test failed:',error);
-  status.textContent=error.message||'Could not load audio from this link.';
+  status.textContent=translateText(error.message||'Could not load audio from this link.');
   status.dataset.state='unavailable';
  }finally{
   button.disabled=false;
@@ -393,7 +613,7 @@ function refreshTrackStatus(index) {
  const status=trackStatus(songs[index]);
  document.querySelectorAll(`.song-row[data-song="${index}"],.song-row[data-picture-song="${index}"]`).forEach(row=>{
   const label=row.querySelector('.track-status');
-  if(label){label.textContent=status.label;label.dataset.state=status.state;}
+  if(label){label.textContent=translateText(status.label);label.dataset.state=status.state;}
  });
 }
 function updatePlayer() {
@@ -405,12 +625,12 @@ function updatePlayer() {
  $('expanded-title').textContent=s.title;
  $('expanded-artist').textContent=`${s.artist} · ${a.title}`;
  $('play').innerHTML=icon(audio.paused?'play':'pause');
- $('play').setAttribute('aria-label',audio.paused?'Play':'Pause');
+ $('play').setAttribute('aria-label',translateText(audio.paused?'Play':'Pause'));
  const duration=Number.isFinite(audio.duration)?audio.duration:s.duration;
  $('duration').textContent=time(duration);
  $('expanded-duration').textContent=time(duration);
  $('expanded-play').innerHTML=icon(audio.paused?'play':'pause');
- $('expanded-play').setAttribute('aria-label',audio.paused?'Play':'Pause');
+ $('expanded-play').setAttribute('aria-label',translateText(audio.paused?'Play':'Pause'));
  const favorite=getPref(`selah-favorite-${s.id}`)==='true';
  $('favorite').setAttribute('aria-pressed',favorite);
  $('expanded-favorite').setAttribute('aria-pressed',favorite);
@@ -539,9 +759,88 @@ function pictureIndices() {
 function renderPictureViewer() {
  const song=songs[pictureViewerIndex];
  if(!song)return;
- $('picture-viewer-image').src=song.imageUrl||albumFor(song).image;
- $('picture-viewer-image').alt=song.title;
+ const image=$('picture-viewer-image');
+ image.src=song.imageUrl||albumFor(song).image;
+ image.alt=song.title;
+ resetPictureZoom();
  $('picture-viewer-title').textContent=`${song.title} · ${song.artist}`;
+}
+function applyPictureZoom() {
+ const image=$('picture-viewer-image');
+ const area=image.parentElement.getBoundingClientRect();
+ const maxX=Math.max(0,(image.offsetWidth*pictureScale-area.width)/2);
+ const maxY=Math.max(0,(image.offsetHeight*pictureScale-area.height)/2);
+ pictureOffsetX=Math.max(-maxX,Math.min(maxX,pictureOffsetX));
+ pictureOffsetY=Math.max(-maxY,Math.min(maxY,pictureOffsetY));
+ image.style.transform=`translate(${pictureOffsetX}px,${pictureOffsetY}px) scale(${pictureScale})`;
+ image.classList.toggle('is-zoomed',pictureScale>1);
+}
+function resetPictureZoom() {
+ pictureScale=1;
+ pictureOffsetX=0;
+ pictureOffsetY=0;
+ applyPictureZoom();
+}
+function setupPictureViewerZoom() {
+ const image=$('picture-viewer-image');
+ const pointers=new Map();
+ let pinchStartDistance=0,pinchStartScale=1,panStart=null,lastTap=0,tapStart=null;
+ const distance=points=>Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y);
+ image.addEventListener('pointerdown',event=>{
+  if(event.pointerType==='mouse'&&event.button!==0)return;
+  event.preventDefault();
+  image.setPointerCapture(event.pointerId);
+  pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+  if(pointers.size===2){
+   pinchStartDistance=distance([...pointers.values()]);
+   pinchStartScale=pictureScale;
+   tapStart=null;
+  }else if(pointers.size===1){
+   panStart={x:event.clientX,y:event.clientY,offsetX:pictureOffsetX,offsetY:pictureOffsetY};
+   tapStart={x:event.clientX,y:event.clientY,time:Date.now(),pointerType:event.pointerType};
+  }
+ });
+ image.addEventListener('pointermove',event=>{
+  if(!pointers.has(event.pointerId))return;
+  pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+  if(pointers.size>1&&pinchStartDistance){
+   pictureScale=Math.max(1,Math.min(4,pinchStartScale*distance([...pointers.values()])/pinchStartDistance));
+   applyPictureZoom();
+  }else if(pointers.size===1&&pictureScale>1&&panStart){
+   pictureOffsetX=panStart.offsetX+event.clientX-panStart.x;
+   pictureOffsetY=panStart.offsetY+event.clientY-panStart.y;
+   applyPictureZoom();
+  }
+ });
+ const finishPointer=event=>{
+  const point=pointers.get(event.pointerId);
+  if(point&&tapStart&&tapStart.pointerType==='touch'&&Date.now()-tapStart.time<250&&Math.hypot(point.x-tapStart.x,point.y-tapStart.y)<12){
+   const now=Date.now();
+   if(now-lastTap<350){
+    if(pictureScale>1)resetPictureZoom();
+    else{pictureScale=2.5;applyPictureZoom();}
+    lastTap=0;
+   }else lastTap=now;
+  }
+  pointers.delete(event.pointerId);
+  if(pointers.size===1){
+   const [remaining]=pointers.values();
+   panStart={x:remaining.x,y:remaining.y,offsetX:pictureOffsetX,offsetY:pictureOffsetY};
+   pinchStartDistance=0;
+  }else if(!pointers.size){
+   panStart=null;
+   pinchStartDistance=0;
+  }
+  tapStart=null;
+ };
+ image.addEventListener('pointerup',finishPointer);
+ image.addEventListener('pointercancel',finishPointer);
+ image.addEventListener('lostpointercapture',finishPointer);
+ image.addEventListener('dblclick',event=>{
+  event.preventDefault();
+  if(pictureScale>1)resetPictureZoom();
+  else{pictureScale=2.5;applyPictureZoom();}
+ });
 }
 function movePictureViewer(delta) {
  const indices=pictureIndices();
@@ -600,9 +899,34 @@ async function playSong(index,failedIndices=new Set()) {
  if(playbackErrorHandler)audio.removeEventListener('error',playbackErrorHandler);
  playbackErrorHandler=null;
  const request=++playbackRequest;
- if(index!==selected){selected=index;audio.pause();audio.removeAttribute('src');audio.load();$('seek').value=0;$('expanded-seek').value=0;$('elapsed').textContent='0:00';$('expanded-elapsed').textContent='0:00';}
+ const song=songs[index];
+ let savedTrack=null;
+ await offlineDownloadsReady;
+ try {
+  if(offlineDownloads.has(song.id))savedTrack=await getOfflineTrack(song.id);
+ } catch(error) {
+  console.warn('Saved audio could not be read; using the online track if available:',error);
+ }
+ if(request!==playbackRequest)return;
+ let src=sourceFor(song);
+ if(savedTrack?.blob){
+  src=offlineObjectUrls.get(song.id)||URL.createObjectURL(savedTrack.blob);
+  offlineObjectUrls.set(song.id,src);
+ }else if(!navigator.onLine&&src){
+  toast('Offline song unavailable');
+  return;
+ }
+ if(index!==selected){
+  const previousSource=audio.getAttribute('src');
+  selected=index;
+  audio.pause();
+  audio.removeAttribute('src');
+  audio.load();
+  if(previousSource?.startsWith('blob:'))URL.revokeObjectURL(previousSource);
+  $('seek').value=0;$('expanded-seek').value=0;$('elapsed').textContent='0:00';$('expanded-elapsed').textContent='0:00';
+ }
  else if(audio.ended)audio.currentTime=0;
- const src=sourceFor(songs[selected]);updatePlayer();
+ updatePlayer();
  const skipFailedTrack=()=>{
   if(request!==playbackRequest)return;
   audio.removeEventListener('error',skipFailedTrack);
@@ -616,7 +940,11 @@ async function playSong(index,failedIndices=new Set()) {
   void playSong(next,failedIndices);
  };
  if(!src){skipFailedTrack();return;}
- if(audio.getAttribute('src')!==src)audio.src=src;
+ if(audio.getAttribute('src')!==src){
+  const previousSource=audio.getAttribute('src');
+  audio.src=src;
+  if(previousSource?.startsWith('blob:'))URL.revokeObjectURL(previousSource);
+ }
  playbackErrorHandler=skipFailedTrack;
  audio.addEventListener('error',skipFailedTrack);
  try{
@@ -644,6 +972,11 @@ document.addEventListener('click',event=>{
  if(tab){view=tab.dataset.view;activeAlbum=null;render();window.scrollTo({top:0});}
  else if(card){activeAlbum=card.dataset.album;view='album';render();window.scrollTo({top:0});}
  else if(song)playSong(Number(song.dataset.song));
+ const offlineButton=event.target.closest('[data-offline-song]');
+ if(offlineButton)void toggleOfflineDownload(Number(offlineButton.dataset.offlineSong)).catch(error=>{
+  console.error('Offline song operation failed:',error);
+  toast(error.message||'Could not save this song for offline listening.');
+ });
  if(event.target.closest('#back-albums')){activeAlbum=null;render();}
  if(event.target.closest('#google-sign-in'))void signInWithGoogle();
  if(event.target.closest('#sign-out'))window.SELAH_FIREBASE.auth.signOut().catch(error=>toast(`Sign out failed: ${error.message}`));
@@ -755,10 +1088,23 @@ async function deleteCatalogItem(kind) {
  }
 }
 document.addEventListener('input',event=>{
- if(event.target.id==='search'){const query=event.target.value.toLowerCase();const filtered=songs.map((s,i)=>({s,i})).filter(({s})=>`${s.title} ${s.artist} ${albumFor(s).title}`.toLowerCase().includes(query));$('song-list').innerHTML=filtered.map(({s,i})=>songRow(s,i)).join('')||'<div class="empty-state">No songs found. Try another title or artist.</div>';$('song-count').textContent=`${filtered.length} songs`;}
+ if(event.target.id==='search'){
+  const query=event.target.value.toLowerCase();
+  const filtered=songs.map((s,i)=>({s,i})).filter(({s})=>`${s.title} ${s.artist} ${albumFor(s).title}`.toLowerCase().includes(query));
+  $('song-list').innerHTML=filtered.map(({s,i})=>songRow(s,i)).join('')||'<div class="empty-state">No songs found. Try another title or artist.</div>';
+  $('song-count').textContent=translateText(`${filtered.length} songs`);
+  applyTranslations($('song-list'));
+  updateOfflineButtons();
+ }
 });
 document.addEventListener('change',event=>{
  if(event.target.id==='theme'){document.documentElement.dataset.theme=event.target.value;setPref('selah-theme',event.target.value);}
+ if(event.target.id==='language'){
+  language=event.target.value==='km'?'km':'en';
+  setPref('selah-language',language);
+  render();
+  updatePlayer();
+ }
  if(event.target.id==='album-edit-id')fillAlbumForm(event.target.value);
  if(event.target.id==='song-edit-id')fillSongForm(event.target.value);
 });
@@ -774,6 +1120,7 @@ $('picture-gallery').innerHTML=icon('image');
 $('picture-viewer-previous').innerHTML=icon('previous');
 $('picture-viewer-next').innerHTML=icon('next');
 setupPlayerSwipeToClose();
+setupPictureViewerZoom();
  audio.volume=.8;
 $('play').onclick=()=>audio.paused?playSong(selected):audio.pause();
 $('previous').onclick=()=>{if(audio.currentTime>3)audio.currentTime=0;else step(-1);};
@@ -793,6 +1140,10 @@ audio.addEventListener('timeupdate',updateTimeline);
 audio.addEventListener('ended',()=>{if(!repeat)step(1);});
 document.documentElement.dataset.theme=getPref('selah-theme')||'dark';
 render();updatePlayer();
+offlineDownloadsReady=loadOfflineDownloads().catch(error=>{
+ console.warn('Offline song storage is unavailable:',error);
+ return false;
+});
 if(window.SELAH_FIREBASE&&window.SELAH_DATA){
  window.SELAH_FIREBASE.auth.onAuthStateChanged(user=>{
   authUser=user;
@@ -807,5 +1158,13 @@ if(window.SELAH_FIREBASE&&window.SELAH_DATA){
  }).finally(markAppInitialized);
 }else{
  console.error('Firebase is unavailable; using the local sample catalog.');
+ loadCachedCatalog();
  markAppInitialized();
+}
+if('serviceWorker' in navigator){
+ window.addEventListener('load',()=>{
+  navigator.serviceWorker.register('./sw.js').catch(error=>{
+   console.error('Offline app support could not be installed:',error);
+  });
+ });
 }

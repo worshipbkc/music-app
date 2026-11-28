@@ -1,7 +1,8 @@
 (() => {
   const config = window.SELAH_CONFIG;
   if (!window.firebase || !config?.firebase) {
-    throw new Error('Firebase SDK or project configuration did not load.');
+    console.warn('Firebase is unavailable; continuing with the saved or sample library.');
+    return;
   }
 
   if (!firebase.apps.length) firebase.initializeApp(config.firebase);
