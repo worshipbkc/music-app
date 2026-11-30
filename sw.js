@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'selah-shell-v3';
+const SHELL_CACHE = 'selah-shell-v5';
 const RUNTIME_CACHE = 'selah-runtime-v1';
 const SHELL_FILES = [
   './',

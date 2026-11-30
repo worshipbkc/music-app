@@ -36,6 +36,11 @@
       <main id="main" tabindex="-1"></main>
       <footer class="page-footer"><a class="footer-brand" href="#home">selah.</a><span>Pause. Listen. Be renewed.</span><span>Made for moments with Him.</span></footer>
     </div>
+    <div id="scroll-search" class="scroll-search" hidden>
+      <button id="scroll-search-toggle" class="scroll-search-toggle" type="button" aria-label="Go to search" title="Go to search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
+      </button>
+    </div>
     <section class="player" aria-label="Now playing">
       <div class="playing-info"><button id="open-player" class="player-open-button" type="button" aria-label="Open now playing" aria-haspopup="dialog" aria-controls="expanded-player"><div id="mini-art" class="mini-art"></div><span class="player-open-copy"><strong id="playing-title">Goodness of God</strong><span id="playing-artist">Bethel Music · Peace, Vol. II</span></span></button><button id="favorite" class="icon-button favorite" aria-label="Favorite song" aria-pressed="false"></button></div>
       <div class="playback"><div class="transport"><button class="icon-button shuffle" id="shuffle" aria-label="Shuffle" aria-pressed="false"></button><button class="icon-button" id="previous" aria-label="Previous track"></button><button class="play-button" id="play" aria-label="Play"></button><button class="icon-button" id="next" aria-label="Next track"></button><button class="icon-button repeat" id="repeat" aria-label="Repeat" aria-pressed="false"></button></div><div class="timeline"><span id="elapsed">0:00</span><input id="seek" aria-label="Seek playback" type="range" min="0" max="100" value="0"><span id="duration">4:56</span></div></div>
@@ -68,6 +73,21 @@
           <button id="expanded-play" class="expanded-play-button" type="button" data-player-control="play" aria-label="Play"></button>
           <button class="icon-button" type="button" data-player-control="next" aria-label="Next track"></button>
           <button id="expanded-repeat" class="icon-button" type="button" data-player-control="repeat" aria-label="Repeat" aria-pressed="false"></button>
+        </div>
+        <div class="sleep-timer-control">
+          <button id="sleep-timer-toggle" class="sleep-timer-button" type="button" aria-expanded="false" aria-controls="sleep-timer-panel" aria-pressed="false">
+            <span id="sleep-timer-icon" aria-hidden="true"></span><span id="sleep-timer-label">Sleep timer</span>
+          </button>
+          <div id="sleep-timer-panel" class="sleep-timer-panel" hidden>
+            <p>Stop playback after</p>
+            <div class="sleep-timer-options">
+              <button type="button" data-sleep-minutes="15">15 minutes</button>
+              <button type="button" data-sleep-minutes="30">30 minutes</button>
+              <button type="button" data-sleep-minutes="45">45 minutes</button>
+              <button type="button" data-sleep-minutes="60">60 minutes</button>
+            </div>
+            <button id="sleep-timer-cancel" class="sleep-timer-cancel" type="button" hidden>Turn off timer</button>
+          </div>
         </div>
         <label class="expanded-volume"><span>Volume</span><input id="expanded-volume" aria-label="Volume" type="range" min="0" max="1" step=".01" value=".8"></label>
       </div>
