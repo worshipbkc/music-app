@@ -1,4 +1,5 @@
 window.SELAH_CONFIG = {
+  adminEmails: ['phallakhum6@gmail.com'],
   firebase: {
     apiKey: 'AIzaSyA1sUfsUCsfqFYBAG7xEVhwP0Y64d5TA_8',
     authDomain: 'worship-bkc.firebaseapp.com',

@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'selah-shell-v8';
+const SHELL_CACHE = 'selah-shell-v11';
 const RUNTIME_CACHE = 'selah-runtime-v1';
 const SHELL_FILES = [
   './',
@@ -14,7 +14,6 @@ const RUNTIME_HOSTS = new Set([
   'fonts.googleapis.com',
   'fonts.gstatic.com',
   'images.unsplash.com',
-  'lh3.googleusercontent.com',
   'res.cloudinary.com',
   'www.gstatic.com',
 ]);
