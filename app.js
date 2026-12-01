@@ -105,7 +105,7 @@ const khmerTranslations = {
  'ROOM FOR ENCOUNTER':'ទីកន្លែងសម្រាប់ជួបព្រះ','Listen deeper. Stay a little longer.':'ស្តាប់ឲ្យជ្រាលជ្រៅ និងស្នាក់នៅយូរបន្តិច។','All albums':'អាល់ប៊ុមទាំងអស់',
  'No songs in this album yet.':'មិនទាន់មានបទចម្រៀងក្នុងអាល់ប៊ុមនេះទេ។','Play album':'ចាក់អាល់ប៊ុម','← All albums':'← អាល់ប៊ុមទាំងអស់','MAKE YOURSELF AT HOME':'សូមមានអារម្មណ៍ដូចនៅផ្ទះ',
  'Your space. Your listening experience.':'កន្លែងរបស់អ្នក និងបទពិសោធន៍ស្តាប់របស់អ្នក។','App preferences':'ចំណូលចិត្តកម្មវិធី',
- 'Appearance':'រូបរាង','A little light, or a little less.':'ជ្រើសរើសរូបរាងភ្លឺ ឬងងឹត។','Language':'ភាសា','Choose the language for the app.':'ជ្រើសរើសភាសាសម្រាប់កម្មវិធី។','Offline listening':'ស្តាប់ក្រៅអ៊ីនធឺណិត','Tap the download icon on a song to save it on this device.':'ចុចរូបទាញយកនៅជាប់បទចម្រៀង ដើម្បីរក្សាទុកក្នុងឧបករណ៍នេះ។','About Selah':'អំពី Selah',
+ 'Appearance':'រូបរាង','A little light, or a little less.':'ជ្រើសរើសរូបរាងភ្លឺ ឬងងឹត។','Language':'ភាសា','Choose the language for the app.':'ជ្រើសរើសភាសាសម្រាប់កម្មវិធី។','Offline listening':'ស្តាប់ក្រៅអ៊ីនធឺណិត','Tap the download icon on a song to save it on this device.':'ចុចរូបទាញយកនៅជាប់បទចម្រៀង ដើម្បីរក្សាទុកក្នុងឧបករណ៍នេះ។','App updates':'ធ្វើបច្ចុប្បន្នភាពកម្មវិធី','Clear cached app files and reload to get the latest version. Your downloads and settings will be kept.':'សម្អាតឯកសារ cache របស់កម្មវិធី ហើយផ្ទុកឡើងវិញដើម្បីទទួលបានកំណែថ្មី។ បទដែលបានទាញយក និងការកំណត់របស់អ្នកនឹងនៅដដែល។','Clear cache & refresh':'សម្អាត cache និងផ្ទុកឡើងវិញ','Could not clear app cache. Please try again.':'មិនអាចសម្អាត cache របស់កម្មវិធីបានទេ។ សូមព្យាយាមម្ដងទៀត។','App cache clearing is not supported in this browser.':'កម្មវិធីរុករកនេះមិនគាំទ្រការសម្អាត cache របស់ app ទេ។','About Selah':'អំពី Selah',
  'Dark':'ងងឹត','Light':'ភ្លឺ','English':'អង់គ្លេស','Khmer':'ខ្មែរ','Library manager':'គ្រប់គ្រងបណ្ណាល័យ','Selah — A little closer.':'Selah — កាន់តែជិតព្រះ។',
  'Manage albums, artwork, Cloudinary audio links, lyrics, and mood tags. Sign in with an approved admin account to edit your library.':'គ្រប់គ្រងអាល់ប៊ុម រូបភាព តំណសំឡេង Cloudinary ទំនុកច្រៀង និងស្លាកអារម្មណ៍។ សូមចូលដោយគណនីអ្នកគ្រប់គ្រងដែលបានអនុម័ត។',
  'Firebase could not be initialized. Check your connection and project settings, then reload.':'មិនអាចភ្ជាប់ Firebase បានទេ។ សូមពិនិត្យអ៊ីនធឺណិត និងការកំណត់គម្រោង រួចផ្ទុកទំព័រឡើងវិញ។',
@@ -397,7 +397,7 @@ function render() {
  const visibleAlbums=albums.filter(album=>`${album.title} ${album.artist}`.toLowerCase().includes(albumSearchQuery.trim().toLowerCase()));
  html=a?`<button class="text-action back" id="back-albums">← All albums</button><div class="album-detail">${art(a)}<div><p class="eyebrow">${escapeHtml(a.type)} · ${a.year}</p><h1>${escapeHtml(a.title)}</h1><p>${escapeHtml(a.artist)}</p><div class="album-detail-actions"><button class="primary-button" data-song="${firstTrack}" ${firstTrack<0?'disabled':''}>${icon('play')} Play album</button></div></div></div><label class="search-box album-search">${icon('search')}<input id="album-search" type="search" value="${escapeHtml(albumSearchQuery)}" placeholder="Search tracks in album" aria-label="Search tracks in album"></label><div id="album-song-list" class="album-song-list">${albumSongs||albumEmptyMessage}</div>`:`<div class="page-heading"><div><p class="eyebrow">ROOM FOR ENCOUNTER</p><h1>Albums<span>.</span></h1><p>Listen deeper. Stay a little longer.</p></div></div><label class="search-box album-search">${icon('search')}<input id="album-search" type="search" value="${escapeHtml(albumSearchQuery)}" placeholder="Search albums or artists" aria-label="Search albums or artists"></label><div id="album-grid" class="album-grid">${visibleAlbums.map(coverCard).join('')||'<div class="empty-state">No albums found. Try another title or artist.</div>'}</div>`;
  } else {
- html=`<div class="page-heading"><div><p class="eyebrow">MAKE YOURSELF AT HOME</p><h1>Setting<span>.</span></h1><p>Your space. Your listening experience.</p></div></div><div class="settings-panel"><h2>App preferences</h2><div class="setting-row"><div><strong>Appearance</strong><p>A little light, or a little less.</p></div><select id="theme" aria-label="Theme"><option value="dark">Dark</option><option value="light">Light</option></select></div><div class="setting-row"><div><strong>Language</strong><p>Choose the language for the app.</p></div><select id="language" aria-label="Language"><option value="en">English</option><option value="km">Khmer</option></select></div><div class="setting-row"><div><strong>Offline listening</strong><p>Tap the download icon on a song to save it on this device.</p></div></div><div class="setting-row"><div><strong>About Selah</strong><p>A little closer. One song at a time.</p></div><span class="version">v1.0</span></div></div><section class="settings-panel playlist-panel"><div class="playlist-heading"><h2>${translateText('Your playlists')}</h2><button class="primary-button" id="create-playlist" type="button">${icon('add')} ${translateText('Create playlist')}</button></div>${playlistsMarkup()}</section>${adminPanel()}`;
+ html=`<div class="page-heading"><div><p class="eyebrow">MAKE YOURSELF AT HOME</p><h1>Setting<span>.</span></h1><p>Your space. Your listening experience.</p></div></div><div class="settings-panel"><h2>App preferences</h2><div class="setting-row"><div><strong>Appearance</strong><p>A little light, or a little less.</p></div><select id="theme" aria-label="Theme"><option value="dark">Dark</option><option value="light">Light</option></select></div><div class="setting-row"><div><strong>Language</strong><p>Choose the language for the app.</p></div><select id="language" aria-label="Language"><option value="en">English</option><option value="km">Khmer</option></select></div><div class="setting-row"><div><strong>Offline listening</strong><p>Tap the download icon on a song to save it on this device.</p></div></div><div class="setting-row cache-setting-row"><div><strong>App updates</strong><p>Clear cached app files and reload to get the latest version. Your downloads and settings will be kept.</p></div><button class="primary-button" id="clear-app-cache" type="button">Clear cache &amp; refresh</button></div><div class="setting-row"><div><strong>About Selah</strong><p>A little closer. One song at a time.</p></div><span class="version">v1.0</span></div></div><section class="settings-panel playlist-panel"><div class="playlist-heading"><h2>${translateText('Your playlists')}</h2><button class="primary-button" id="create-playlist" type="button">${icon('add')} ${translateText('Create playlist')}</button></div>${playlistsMarkup()}</section>${adminPanel()}`;
  }
  $('main').innerHTML=html;
  const theme=$('theme'); if(theme) theme.value=document.documentElement.dataset.theme||'dark';
@@ -407,24 +407,29 @@ function render() {
  updateOfflineButtons();
  syncScrollSearchContext();
 }
-let previousScrollPosition=0;
-function closeScrollSearch(forceHide=false) {
+function closeScrollSearch() {
  const dock=$('scroll-search');
- if(dock&&(forceHide||window.scrollY<=120))dock.hidden=true;
-}
-function searchInputIsVisible() {
- const input=view==='song'?$('search'):view==='album'?$('album-search'):null;
- if(!input)return false;
- const bounds=input.getBoundingClientRect();
- return bounds.bottom>0&&bounds.top<window.innerHeight;
+ dock.classList.remove('is-visible');
+ dock.setAttribute('aria-hidden','true');
 }
 function syncScrollSearchContext() {
- if((view!=='song'&&view!=='album')||searchInputIsVisible())closeScrollSearch(true);
+ const dock=$('scroll-search'),title=$('scroll-page-title');
+ const heading=$('main').querySelector('.page-heading, .album-detail');
+ if(!dock||!title||!heading){closeScrollSearch();return;}
+ title.textContent=translateText(({home:'Home',song:'Song',album:'Album',setting:'Setting'})[view]||'Home');
+ const show=heading.getBoundingClientRect().bottom<=0;
+ dock.classList.toggle('is-visible',show);
+ dock.setAttribute('aria-hidden',String(!show));
 }
 function openScrollSearch() {
- const input=view==='song'?$('search'):$('album-search');
+ let input=view==='song'?$('search'):view==='album'?$('album-search'):null;
+ if(!input){
+  view='song';downloadedOnly=false;songSearchMode='all';songSearchQuery='';albumSearchQuery='';activeAlbum=null;
+  render();
+  input=$('search');
+ }
  if(!input)return;
- $('scroll-search').hidden=true;
+ closeScrollSearch();
  input.scrollIntoView({behavior:'smooth',block:'center'});
  input.focus({preventScroll:true});
 }
@@ -532,6 +537,22 @@ function restoreSleepTimer() {
  startSleepTimer(deadline);
 }
 function toast(message) {$('toast').textContent=translateText(message);$('toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),5000);}
+async function clearAppCacheAndReload() {
+ if(!('caches' in window)){toast('App cache clearing is not supported in this browser.');return;}
+ const button=$('clear-app-cache');
+ if(button)button.disabled=true;
+ try {
+  const cacheNames=await caches.keys();
+  const appCacheNames=cacheNames.filter(name=>name.startsWith('selah-'));
+  const deleted=await Promise.all(appCacheNames.map(name=>caches.delete(name)));
+  if(deleted.some(success=>!success))throw new Error('One or more app caches could not be deleted.');
+  window.location.reload();
+ } catch(error) {
+  console.error('App cache could not be cleared:',error);
+  if(button)button.disabled=false;
+  toast('Could not clear app cache. Please try again.');
+ }
+}
 function openOfflineDatabase() {
  if(offlineDatabasePromise)return offlineDatabasePromise;
  offlineDatabasePromise=new Promise((resolve,reject)=>{
@@ -783,7 +804,8 @@ function applyCatalog(remoteAlbums,remoteSongs) {
   image:album.image||songs.find(song=>song.album===album.id&&song.imageUrl)?.imageUrl||'',
  }));
  const previousIndex=songs.findIndex(song=>song.id===selectedId);
- selected=previousIndex>=0?previousIndex:0;
+ const lastPlayed=getLastPlayedEntry();
+ selected=lastPlayed?.index??(previousIndex>=0?previousIndex:0);
  render();
  updatePlayer();
 }
@@ -1046,7 +1068,7 @@ function updateMediaSessionPosition() {
 function setupMediaSession() {
  if(!('mediaSession' in navigator))return;
  const actions={
-  play:()=>playSong(selected),
+  play:()=>playSelectedSong(),
   pause:()=>audio.pause(),
   previoustrack:()=>audio.currentTime>3?audio.currentTime=0:step(-1),
   nexttrack:()=>step(1),
@@ -1067,6 +1089,11 @@ function setupMediaSession() {
    if(error.name!=='NotSupportedError')console.warn(`Lock-screen action ${action} is unavailable:`,error);
   }
  }
+}
+function playSelectedSong() {
+ const lastPlayed=getLastPlayedEntry();
+ const resumePosition=!audio.getAttribute('src')&&lastPlayed?.index===selected?lastPlayed.position:0;
+ void playSong(selected,new Set(),resumePosition);
 }
 function setExpandedPlayer(open) {
  const panel=$('expanded-player');
@@ -1506,6 +1533,7 @@ document.addEventListener('click',event=>{
   console.error('Could not clear offline downloads:',error);
   toast(error.message||'Could not remove offline downloads.');
  });
+ if(event.target.closest('#clear-app-cache'))void clearAppCacheAndReload();
  if(event.target.closest('#back-albums')){activeAlbum=null;albumSearchQuery='';render();}
  if(event.target.closest('#google-sign-in'))void signInWithGoogle();
  if(event.target.closest('#sign-out'))window.SELAH_FIREBASE.auth.signOut().catch(error=>toast(`Sign out failed: ${error.message}`));
@@ -1541,13 +1569,7 @@ document.addEventListener('keydown',event=>{
  if($('picture-viewer').classList.contains('is-open')&&event.key==='ArrowRight')movePictureViewer(1);
 });
 window.addEventListener('scroll',()=>{
- const currentPosition=window.scrollY;
- const dock=$('scroll-search');
- if(view!=='song'&&view!=='album')closeScrollSearch(true);
- else if(searchInputIsVisible())dock.hidden=true;
- else if(currentPosition>120&&currentPosition<previousScrollPosition)dock.hidden=false;
- else if(currentPosition<=120||currentPosition>previousScrollPosition)dock.hidden=true;
- previousScrollPosition=currentPosition;
+ syncScrollSearchContext();
 },{passive:true});
 document.addEventListener('submit',async event=>{
  if(!['album-form','song-form'].includes(event.target.id))return;
@@ -1668,7 +1690,7 @@ $('sleep-timer-icon').innerHTML=icon('timer');
 setupPlayerSwipeToClose();
 setupPictureViewerZoom();
  audio.volume=.8;
-$('play').onclick=()=>{if(audio.paused)playSong(selected);else{savePlaybackProgress(true);audio.pause();}};
+ $('play').onclick=()=>{if(audio.paused)playSelectedSong();else{savePlaybackProgress(true);audio.pause();}};
 $('previous').onclick=()=>{if(audio.currentTime>3)audio.currentTime=0;else step(-1);};
 $('next').onclick=()=>step(1);
 $('volume').oninput=event=>{audio.volume=Number(event.target.value);$('expanded-volume').value=audio.volume;};
@@ -1695,6 +1717,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)savePlaybac
 window.addEventListener('pagehide',()=>savePlaybackProgress(true));
 document.documentElement.dataset.theme=getPref('selah-theme')||'dark';
 loadSavedPreferences();
+const lastPlayedAtStartup=getLastPlayedEntry();
+if(lastPlayedAtStartup)selected=lastPlayedAtStartup.index;
 audio.loop=repeatMode==='one';
 render();updatePlayer();
 restoreSleepTimer();
