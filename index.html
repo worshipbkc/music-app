@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#19191c">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@300;400;500;600;700;800;900&display=swap">
     <link rel="stylesheet" href="./styles.css">
     <link rel="manifest" href="./manifest.json">
-    <link rel="apple-touch-icon" href="./selah%20song.jpg">
+    <link rel="apple-touch-icon" href="./selah-music.jpg">
     <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -63,6 +63,10 @@
           </div>
           <button id="expanded-favorite" class="icon-button favorite" type="button" data-player-control="favorite" aria-label="Favorite song" aria-pressed="false"></button>
         </div>
+        <details id="lyrics-panel" class="lyrics-panel">
+          <summary>Lyrics / Notes</summary>
+          <p id="expanded-lyrics"></p>
+        </details>
         <div class="expanded-timeline">
           <input id="expanded-seek" aria-label="Seek playback" type="range" min="0" max="100" value="0">
           <div class="expanded-times"><span id="expanded-elapsed">0:00</span><span id="expanded-duration">0:00</span></div>
@@ -90,6 +94,7 @@
           </div>
         </div>
         <label class="expanded-volume"><span>Volume</span><input id="expanded-volume" aria-label="Volume" type="range" min="0" max="1" step=".01" value=".8"></label>
+        <label class="playback-speed-control"><span>Playback speed</span><select id="playback-speed" aria-label="Playback speed"><option value=".75">0.75x</option><option value="1">1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option></select></label>
       </div>
     </section>
     <section id="picture-viewer" class="picture-viewer" aria-hidden="true">
@@ -105,6 +110,16 @@
     </section>
     <nav class="mobile-nav" aria-label="Mobile navigation"></nav>
     <div id="toast" role="status"></div>
+    <section id="queue-dialog" class="queue-dialog" aria-hidden="true">
+      <div class="queue-dialog-sheet" role="dialog" aria-modal="true" aria-labelledby="queue-title" inert>
+        <header class="queue-dialog-header">
+          <div><p class="eyebrow">UP NEXT</p><h2 id="queue-title">Your queue</h2></div>
+          <button id="close-queue" class="icon-button" type="button" aria-label="Close queue"></button>
+        </header>
+        <div id="queue-list" class="queue-list"></div>
+        <button id="clear-queue" class="text-action queue-clear" type="button">Clear queue</button>
+      </div>
+    </section>
     <audio id="audio" preload="none"></audio>
   </body>
 </html>

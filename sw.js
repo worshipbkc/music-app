@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'selah-shell-v5';
+const SHELL_CACHE = 'selah-shell-v8';
 const RUNTIME_CACHE = 'selah-runtime-v1';
 const SHELL_FILES = [
   './',
@@ -8,15 +8,14 @@ const SHELL_FILES = [
   './config.js',
   './firebase-service.js',
   './manifest.json',
-  './selah-icon-192.svg',
-  './selah-icon-512.svg',
-  './selah%20song.jpg',
+  './selah-music.jpg',
 ];
 const RUNTIME_HOSTS = new Set([
   'fonts.googleapis.com',
   'fonts.gstatic.com',
   'images.unsplash.com',
   'lh3.googleusercontent.com',
+  'res.cloudinary.com',
   'www.gstatic.com',
 ]);
 
@@ -79,10 +78,11 @@ self.addEventListener('fetch', event => {
   if (!RUNTIME_HOSTS.has(url.hostname)) return;
   event.respondWith((async () => {
     const cache = await caches.open(RUNTIME_CACHE);
-    const cached = await cache.match(request);
+    const cacheable = url.hostname !== 'res.cloudinary.com' || /\/image\/upload\//.test(url.pathname);
+    const cached = cacheable ? await cache.match(request) : null;
     if (cached) return cached;
     const response = await fetch(request);
-    if (response.ok || response.type === 'opaque') await cache.put(request, response.clone());
+    if (cacheable && (response.ok || response.type === 'opaque')) await cache.put(request, response.clone());
     return response;
   })());
 });

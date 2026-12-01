@@ -11,8 +11,9 @@
   "theme_color": "#19191c",
   "icons": [
     {
-      "src": "./selah%20song.jpg",
+      "src": "./selah-music.jpg",
       "type": "image/jpeg",
+      "sizes": "768x774",
       "purpose": "any"
     }
   ]
